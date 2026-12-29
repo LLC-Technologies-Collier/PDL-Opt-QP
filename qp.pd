@@ -332,9 +332,8 @@ sub qp_orig {
   #      int [o]iter(s=2); [t] work(z); int [o]ierr();
 
   my ( $sol, $lagr, $crval, $iact, $nact, $iter, $ierr ) = qpgen2(
-                   $Dmat->copy, $dvec->copy,
-                   $Amat->transpose->copy,
-                   $avec->copy,
+                   $Dmat->transpose->copy, $dvec->copy,
+                   $Amat->transpose->copy, $avec->copy,
                    $meq,
         );
 
@@ -537,9 +536,8 @@ sub qp {
   #      int [o]iter(s=2); [t] work(z); int [io]ierr();
 
   my ( $sol, $lagr, $crval, $iact, $nact, $iter, $ierr ) = qpgen2(
-                   $Dmat->copy, $dvec->copy,
-                   $A->transpose->copy,
-                   $a->copy,
+                   $Dmat->transpose->copy, $dvec->copy,
+                   $A->transpose->copy,    $a->copy,
                    $meq,
         );
 
