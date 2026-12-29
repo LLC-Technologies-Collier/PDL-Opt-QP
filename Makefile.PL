@@ -70,12 +70,12 @@ WriteMakefile(
   %ldloadlibs,
   LICENSE           => 'perl',
   'CONFIGURE_REQUIRES' =>  {
-    "PDL" => '2.075', # broadcastloop
+    "PDL" => '2.088', # =CALC
     "ExtUtils::F77" => 0,
     "Devel::CheckLib" => 0,
   },
   'PREREQ_PM' => {
-    'PDL' => '2.075',
+    'PDL' => '2.088',
   },
   TEST_REQUIRES => {
       'Test::More'      => '0.88',

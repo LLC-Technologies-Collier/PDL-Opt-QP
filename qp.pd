@@ -84,23 +84,14 @@ pp_def("qpgen2",
         [o]sol(m); [o]lagr(q); [o]crval();
         amat(m,q); bvec(q); int meq();
         int [o]iact(q); int [o]nact();
-        int [o]iter(s=2); [t]work(z); int [o]ierr();
+        int [o]iter(s=2);
+        int [o]ierr();
+        [t]work(z=CALC(2*$SIZE(m) + PDLMAX($SIZE(m),$SIZE(q))*(PDLMAX($SIZE(m),$SIZE(q))+5)/2 + 2*$SIZE(q) + 1));
     ',
-    RedoDimsCode => pp_line_numbers(__LINE__, q{
-        /* Calculate z */
-        int m_size = $PDL(dmat)->dims[0];
-        int q_size = $PDL(amat)->dims[1];
-
-        /* r = max(n, q) */
-        int r_size = m_size < q_size ? q_size : m_size;
-
-        $SIZE(z) = 2*m_size + r_size*(r_size+5)/2 + 2*q_size + 1;
-    }),
     GenericTypes => ['D'],
     Code => pp_line_numbers(__LINE__, q{
         extern int FORTRAN(qpgen2)(
             double *dmat, double *dvec, integer *fddmat, integer *n,
-
             double *sol, double *lagr, double *crval, double *amat,
             double *bvec, integer *fdamat, integer *q, integer *meq,
             integer *iact, integer *nact, integer *iter, double *work,
