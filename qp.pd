@@ -32,22 +32,47 @@ PDL::Opt::QP - Quadratic programming solver for PDL
 
 =head1 SYNOPSIS
 
-    use PDL;
-    use PDL::NiceSlice;
-    use PDL::Opt::QP;
+  use PDL;
+  use PDL::Opt::QP;
 
-    my $mu   = pdl(q[ 0.0427 0.0015 0.0285 ])->transpose; # [ n x 1 ]
-    my $mu_0 = 0.0427;
-    my $dmat = pdl q[ 0.0100 0.0018 0.0011 ;
-                      0.0018 0.0109 0.0026 ;
-                      0.0011 0.0026 0.0199 ];
-    my $dvec = zeros(3);
-    my $amat = $mu->glue( 0, ones( 1, 3 ) )->copy;
-    my $bvec = pdl($mu_0)->glue( 1, ones(1) )->flat;
-    my $meq  = pdl(2);
+  # Solve the portfolio optimization problem:
+  #   minimize    0.5 * x' D x - d' x
+  #   subject to  A_eq x  =  a_eq
+  #               A_neq x >= a_neq
 
-    my $sol = qp( $dmat, $dvec, $amat, $bvec, $meq );
-    say "Solution: ", $sol->{x};
+  my $mu   = pdl('0.05 0.04 0.06');  # mean returns
+  my $Dmat = pdl('0.01  0.002 0.001;
+                  0.002 0.01  0.003;
+                  0.001 0.003 0.01'); # covariance matrix
+
+  my $dvec  = zeroes(3);
+  my $A_eq  = ones(1, 3)->glue(0, $mu); # sum(x) = 1, mu' x = 0.052
+  my $a_eq  = pdl('1 0.052');
+  my $A_neq = identity(3);              # x_i >= 0 (no short-selling)
+  my $a_neq = zeroes(3);
+
+  # covariance matrix
+  my $Dmat  = pdl('0.01  0.002 0.001;
+                   0.002 0.01  0.003;
+                   0.001 0.003 0.01'); # shape (3, 3)
+  my $dvec  = zeroes(3);               # shape (3)
+  # col 2 is mu, mean returns
+  my $A_eq  = pdl('1 0.05;
+                   1 0.04;
+                   1 0.06');           # shape (2, 3): m=2 constraints, n=3 vars
+  my $a_eq  = pdl('1 0.052');          # shape (2)
+  my $A_neq = identity(3);             # shape (3, 3): p=3 constraints, n=3 vars
+  my $a_neq = zeroes(3);               # shape (3)
+
+  my $res = qp( $Dmat, $dvec,
+    A_eq  => $A_eq,
+    a_eq  => $a_eq,
+    A_neq => $A_neq,
+    a_neq => $a_neq,
+  );
+
+  print "Optimal weights: ", $res->{x}, "\n";
+  print "Minimum variance: ", 2 * $res->{crval}, "\n";
 
 =head1 DESCRIPTION
 
@@ -61,6 +86,12 @@ following minimization problem:
 
             Aeq'  x  = a_eq
             Aneq  x >= b_neq
+
+PDL data objects conventionally have the 0-th index be number of
+columns. The documentation of this module refers to C<[m x n]> to mean
+C<m> I<rows>, because it is following the maths (and Fortran)
+convention. The data sent and returned will still be ordered C<cols,rows>,
+being transposed under the hood.
 
 =cut
 
@@ -153,7 +184,130 @@ of columns.
 });
 
 pp_add_exported('', 'qp_orig');
-pp_addpm({At=>'Bot'},<<'EOD');
+pp_addpm(<<'EOD');
+
+=head2 qp_orig
+
+=for ref
+
+Legacy interface to solve a quadratic programming problem using the
+Goldfarb/Idnani dual active-set algorithm.
+
+=for usage
+
+  $res = qp_orig($Dmat, $dvec, $Amat, $avec, $meq);
+
+=for example
+
+  use PDL;
+  use PDL::Opt::QP;
+
+  # dims in comments are [rows x cols]
+  my $Dmat  = pdl('2 0; 0 2');      # [n x n] positive-definite matrix
+  my $dvec  = pdl('4 6');           # [n] linear objective vector
+  my $A_eq  = pdl('1;1');           # [n x m] equality constraint matrix (m=1)
+  my $a_eq  = pdl('1');             # [m] equality RHS
+  my $A_neq = pdl('1 0; 0 1');      # [n x p] inequality constraint matrix (p=2)
+  my $a_neq = pdl('0 0');           # [p] inequality RHS
+  my $Amat = $A_eq->append($A_neq); # add columns
+  my $avec = $a_eq->append($a_neq);
+  my $meq  = 1;                     # number of equality constraints
+
+  my $res = qp_orig($Dmat, $dvec, $Amat, $avec, $meq);
+  print "Solution: ", $res->{x}, "\n";
+  print "Objective value: ", $res->{crval}, "\n";
+
+=for bad
+
+C<qp_orig> ignores the bad-value flag of the input ndarrays during computation.
+If any input ndarray has its bad-value flag set, the flag will be set on
+all output ndarrays in the returned hashref.
+
+Legacy/high-level wrapper around L</qpgen2> that validates dimensions, copies
+inputs to prevent in-place mutation, transposes C<$Amat> into column-major
+constraint order, and croaks on solver errors.
+
+Minimizes the quadratic objective function:
+
+  f(x) = 0.5 * x' D x - d' x
+
+subject to linear constraints:
+
+  Aeq  x =  a_eq   (first $meq rows of $Amat / elements of $avec)
+  Aneq x >= b_neq  (remaining rows of $Amat / elements of $avec)
+
+=over 4
+
+=item Arguments
+
+=over 4
+
+=item C<$Dmat>
+
+Symmetric positive-definite matrix of shape C<(n, n)>.
+
+=item C<$dvec>
+
+Linear term vector with C<n> elements.
+
+=item C<$Amat>
+
+Constraint matrix of shape C<(q, n)>, where C<q> is the number of constraints
+and each row represents one constraint. Equality constraints must appear in
+the first C<$meq> rows.
+
+=item C<$avec>
+
+Right-hand side constraint values with C<q> elements. If passed as a null
+ndarray (C<< $avec->isnull >>), it defaults to C<zeros(1, $q)>.
+
+=item C<$meq>
+
+Integer (or scalar ndarray) specifying how many of the first rows in C<$Amat>
+are treated as equality constraints (C<< 0 <= $meq <= q >>).
+
+=back
+
+=item Returns
+
+A hash reference containing the solver outputs from L</qpgen2> (croaks via
+C<Carp::croak> if dimensions are incompatible or if C<ierr> is non-zero):
+
+=over 4
+
+=item C<x>
+
+Optimal solution vector of shape C<(n)>.
+
+=item C<lagr>
+
+Vector of Lagrange multipliers of shape C<(q)>.
+
+=item C<crval>
+
+Scalar ndarray holding the optimal value of the objective function at C<x>.
+
+=item C<iact>
+
+Integer ndarray of shape C<(q)> listing the indices of active constraints.
+
+=item C<nact>
+
+Integer scalar ndarray giving the total count of active constraints.
+
+=item C<iter>
+
+2-element integer ndarray recording the number of main and constraint-deletion iterations.
+
+=item C<ierr>
+
+Integer status flag (always C<0> when returned, as non-zero values trigger C<croak>).
+
+=back
+
+=back
+
+=cut
 
 sub qp_orig {
   my ($Dmat, $dvec, $Amat, $avec, $meq) = @_;
@@ -207,7 +361,147 @@ sub qp_orig {
 EOD
 
 pp_add_exported('', 'qp');
-pp_addpm pp_line_numbers(__LINE__, q{
+pp_addpm <<'EOF';
+
+=head2 qp
+
+=for ref
+
+Solve one or more quadratic programming problems using the Goldfarb/Idnani
+dual active-set algorithm.
+
+=for usage
+
+  $res = qp($Dmat, $dvec, %args);
+
+=for example
+
+  use PDL;
+  use PDL::Opt::QP;
+
+  # dims in comments are [rows x cols]
+  my $Dmat  = pdl('2 0; 0 2');      # [n x n] positive-definite matrix
+  my $dvec  = pdl('4 6');           # [n] linear objective vector
+  my $A_eq  = pdl('1;1');           # [n x m] equality constraint matrix (m=1)
+  my $a_eq  = pdl('1');             # [m] equality RHS
+  my $A_neq = pdl('1 0; 0 1');      # [n x p] inequality constraint matrix (p=2)
+  my $a_neq = pdl('0 0');           # [p] inequality RHS
+
+  my $res = qp($Dmat, $dvec,
+    A_eq  => $A_eq,
+    a_eq  => $a_eq,
+    A_neq => $A_neq,
+    a_neq => $a_neq,
+  );
+
+  print "Solution: ", $res->{x}, "\n";
+  print "Objective value: ", $res->{crval}, "\n";
+
+=for bad
+
+C<qp> ignores the bad-value flag of the input ndarrays during computation.
+If any input ndarray has its bad-value flag set, the flag will be set on
+all output ndarrays in the returned hashref.
+
+Minimizes the quadratic objective function:
+
+  f(x) = 0.5 * x' D x - d' x
+
+subject to optional linear equality and inequality constraints:
+
+  A_eq  x =  a_eq
+  A_neq x >= a_neq
+
+Supports solving C<s> stacked problems simultaneously via PDL broadcasting
+when inputs include an additional dimension of size C<s>. All inputs are
+copied internally before calling L</qpgen2>, and dimension mismatches
+or non-zero solver error flags trigger C<Carp::croak>.
+
+=over 4
+
+=item Arguments
+
+=over 4
+
+=item C<$Dmat>
+
+Symmetric positive-definite matrix of shape C<(n, n)>.
+
+=item C<$dvec>
+
+Linear term vector of shape C<(n)>.
+
+=item C<%args>
+
+Optional named constraint parameters:
+
+=over 4
+
+=item C<A_eq>
+
+Equality constraint matrix of shape C<(m, n)>, where C<m> is the
+number of equality constraints (each PDL column is one constraint).
+Defaults to C<zeroes(0, $n)>.
+
+=item C<a_eq>
+
+Equality right-hand side vector of shape C<(m)>. Defaults to C<zeroes(1, $m)>.
+
+=item C<A_neq>
+
+Inequality constraint matrix of shape C<(p, n)>, where C<p> is the
+number of inequality constraints (each row is one constraint).
+Defaults to C<zeroes(0, $n)>.
+
+=item C<a_neq>
+
+Inequality right-hand side vector of shape C<(p)>.
+Defaults to C<zeroes(1, $p)>.
+
+=back
+
+=back
+
+=item Returns
+
+A hash reference containing the solver outputs from L</qpgen2> (croaks if
+dimensions are incompatible or if C<ierr> is non-zero):
+
+=over 4
+
+=item C<x>
+
+Optimal solution vector of shape C<(n)>.
+
+=item C<lagr>
+
+Vector of Lagrange multipliers of shape C<(m+p)>.
+
+=item C<crval>
+
+Scalar ndarray holding the optimal value of the objective function at C<x>.
+
+=item C<iact>
+
+Integer ndarray of shape C<(m+p)> listing the indices of active constraints.
+
+=item C<nact>
+
+Integer scalar ndarray giving the total count of active constraints.
+
+=item C<iter>
+
+Integer ndarray of shape C<(2)> recording the number of main and constraint-deletion iterations.
+
+=item C<ierr>
+
+Integer status flag (always C<0> when returned, as non-zero values trigger C<croak>).
+
+=back
+
+=back
+
+=cut
 
 sub qp {
   my ($Dmat, $dvec, %args) = @_;
@@ -303,7 +597,7 @@ sub qp_usage {
      dimensions.
     };
 }
-});
+EOF
 
 pp_addpm({At=>'Bot'},<<'EOD');
 
@@ -329,5 +623,4 @@ the same terms as the Perl 5 programming language system itself.
 =cut
 EOD
 
-pp_done();  # you will need this to finish pp processing
-
+pp_done();
