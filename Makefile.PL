@@ -63,6 +63,7 @@ EOF
   );
 }
 $hash{LIBS}[0] .= " $libs0";
+$hash{PM}{'Opt_QP.pm'} = '$(INST_LIB)/PDL/Demos/Opt_QP.pm';
 
 my $repo = 'PDLPorters/PDL-Opt-QP';
 WriteMakefile(
