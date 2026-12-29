@@ -107,12 +107,12 @@ pp_def("qpgen2",
             integer *ierr
         );
 
-        int m_size = $SIZE(m);
-        int q_size = $SIZE(q);
-        int factor_and_output_err;
+        integer m_size = $SIZE(m);
+        integer q_size = $SIZE(q);
+        integer factor_and_output_err;
 
         threadloop %{
-            /* set the factor input to zero to indicate that the intput isn't
+            /* set the factor input to zero to indicate that the input isn't
              * factored. */
             factor_and_output_err = 0;
             FORTRAN(qpgen2)(
