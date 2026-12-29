@@ -138,13 +138,18 @@ This routine solves the quadratic programming optimization problem
            minimize  f(x) = 0.5 x' D x  -  d' x
               x
 
-    optionally constrained by:
+optionally constrained by:
 
             Aeq'  x  = a_eq
             Aneq  x >= b_neq
 
+Crucially, while you can see the dims are (excerpted)
 
-.... more docs to come ....
+  dmat(m,m); dvec(m); amat(m,q); bvec(q)
+
+That dimension-ordering is for Fortran code, so the C<m> index is the
+number of I<rows>, and the number of constraints C<q> is the number
+of columns.
 });
 
 pp_add_exported('', 'qp_orig');
