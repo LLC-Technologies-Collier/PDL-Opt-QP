@@ -290,7 +290,7 @@ sub check_dimensions {
 sub qp_usage {
     return q{
      usage: qp( Dmat [n x n], dvec [n], A_eq  => [n x m], a_eq  => [m],
-                                        a_neq => [n x p], a_neq => [p] )
+                                        A_neq => [n x p], a_neq => [p] )
         where A_eq and a_eq are the equality constraints
           and A_neq and a_neq are the inequality constraints (>=)
      All inputs can add one addition dimension to "stack" multiple

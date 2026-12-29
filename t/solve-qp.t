@@ -81,4 +81,18 @@ my $avec = pdl( $mu_0, 1 );
     is_pdl $sol->{x}, pdl('1 0 0; 1 0 0'), {atol=>1e-8};
 }
 
+{
+  my $D_bad = pdl('-1 0; 0 1');
+  eval { qp($D_bad, zeroes(2), A_eq=>identity(2), a_eq=>zeroes(2), A_neq=>identity(2), a_neq=>zeroes(2)) };
+  like($@, qr/not positive definite/, 'croaks when Dmat is not positive definite');
+
+  my $D_ok  = identity(2);
+  my $A_eq  = pdl('1;1');
+  my $a_eq  = pdl('[5]');
+  my $A_neq = pdl('-1;-1'); # -x1 - x2 >= -2  => x1 + x2 <= 2 (conflicts with x1 + x2 = 5)
+  my $a_neq = pdl('[-2]');
+  eval { qp($D_ok, zeroes(2), A_eq => $A_eq, a_eq => $a_eq, A_neq => $A_neq, a_neq => $a_neq) };
+  like($@, qr/inconsistent/, 'croaks when constraints are inconsistent');
+}
+
 done_testing;
