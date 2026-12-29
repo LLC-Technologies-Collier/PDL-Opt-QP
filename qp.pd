@@ -20,8 +20,6 @@ pp_addpm({At=>'Top'},<<'EOD');
 use strict;
 use warnings;
 use PDL::Ufunc;
-use PDL::Ops;
-use PDL::NiceSlice;
 use Carp;
 
 # ABSTRACT: Quadratic programming solver for PDL
@@ -445,7 +443,7 @@ Defaults to C<zeroes(0, $n)>.
 
 =item C<a_eq>
 
-Equality right-hand side vector of shape C<(m)>. Defaults to C<zeroes(1, $m)>.
+Equality right-hand side vector of shape C<(m)>. Defaults to C<zeroes($m)>.
 
 =item C<A_neq>
 
@@ -456,7 +454,7 @@ Defaults to C<zeroes(0, $n)>.
 =item C<a_neq>
 
 Inequality right-hand side vector of shape C<(p)>.
-Defaults to C<zeroes(1, $p)>.
+Defaults to C<zeroes($p)>.
 
 =back
 
