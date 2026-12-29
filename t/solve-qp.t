@@ -95,4 +95,31 @@ my $avec = pdl( $mu_0, 1 );
   like($@, qr/inconsistent/, 'croaks when constraints are inconsistent');
 }
 
+{
+  # both [6, 2]
+  my $X_pos = pdl('2.2 3.1; 3.0 2.8; 3.5 3.8; 2.8 3.9; 4.0 3.2; 2.5 2.4')->t;
+  my $X_neg = pdl('0.8 1.2; 1.2 0.7; 1.8 1.4; 0.5 1.8; 1.5 2.0; 1.0 1.5')->t;
+
+  my $X = $X_pos->append($X_neg);        # [12, 2]
+  my $y = ones(6,1)->append(-ones(6,1)); # [12, 1]
+
+  my $Dmat  = pdl('1 0 0; 0 1 0; 0 0 1e-6');
+  my $dvec  = zeroes(3);
+  my $A_neq = ($X * $y)->glue(1, $y);    # [12, 3]
+  my $a_neq = ones(12);
+
+  my $res = qp($Dmat, $dvec,
+    A_neq => $A_neq,
+    a_neq => $a_neq,
+  );
+
+  # Exact SVM solution: w1 = 5/3, w2 = 5/6, b = -31/6, crval = 1.736124
+  my $expected_x = pdl(5/3, 5/6, -31/6);
+  is_pdl($res->{x}, $expected_x,
+    { atol => 1e-4, test_name => 'qp SVM weights and bias match exact solution [5/3, 5/6, -31/6]' });
+  is_pdl($res->{crval}, pdl(1.736124),
+    { atol => 1e-4, test_name => 'qp SVM objective crval matches' });
+  is($res->{nact}->sclr, 3, 'three support vectors active at margin');
+}
+
 done_testing;
