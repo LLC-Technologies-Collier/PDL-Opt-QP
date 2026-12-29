@@ -63,6 +63,7 @@ EOF
 }
 $hash{LIBS}[0] .= " $libs0";
 
+my $repo = 'PDLPorters/PDL-Opt-QP';
 WriteMakefile(
   %hash,
   %ldloadlibs,
@@ -83,11 +84,11 @@ WriteMakefile(
     "meta-spec" => { version => 2 },
     resources => {
       repository  => {
-        url => 'git://github.com/mvgrimes/pdl-opt-qp.git',
+        url => "git://github.com/$repo.git",
         type => 'git',
-        web => 'https://github.com/mvgrimes/pdl-opt-qp',
+        web => "https://github.com/$repo",
       },
-      bugtracker => {web=>'https://github.com/mvgrimes/pdl-opt-qp/issues'},
+      bugtracker => {web=>"https://github.com/$repo/issues"},
     },
     x_IRC => 'irc://irc.perl.org/#pdl',
   },
