@@ -19,7 +19,6 @@ typedef PDL_Long integer;
 pp_addpm({At=>'Top'},<<'EOD');
 use strict;
 use warnings;
-use PDL::Ufunc;
 use Carp;
 
 # ABSTRACT: Quadratic programming solver for PDL
@@ -340,10 +339,10 @@ sub qp_orig {
         );
 
   croak "qp: constraints are inconsistent, no solution! (ierr=$ierr)"
-      if any($ierr == 1);
+      if ($ierr == 1)->any;
   croak "qp: matrix D in quadratic function is not positive definite! (ierr=$ierr)"
-      if any($ierr == 2);
-  croak "qp: some problem with minimization (ierr=$ierr)" if any($ierr);
+      if ($ierr == 2)->any;
+  croak "qp: some problem with minimization (ierr=$ierr)" if $ierr->any;
 
   return {
     x     => $sol,
@@ -512,26 +511,19 @@ sub qp {
   my $A_eq  = exists $args{A_eq}  ? $args{A_eq}  : zeroes(0, $n);
   my $A_neq = exists $args{A_neq} ? $args{A_neq} : zeroes(0, $n);
 
-  my $m = pdl $A_eq->dim(COL);    # A is an [n x m] matrix
-  my $p = pdl $A_neq->dim(COL);   # A is an [n x p] matrix
+  my $m = $A_eq->dim(COL);    # A_eq is an [n x m] matrix
+  my $p = $A_neq->dim(COL);   # A_neq is an [n x p] matrix
 
   # Default handling for a_eq and a_neq
-  # These have to be [?x1] matrixes to ensure threading works if glue,
-  # otherwise they are relicated not just attached.
-  my $a_eq  = exists $args{a_eq}  ? $args{a_eq}  : zeroes(1, $m);
-  my $a_neq = exists $args{a_neq} ? $args{a_neq} : zeroes(1, $p);
+  my $a_eq  = exists $args{a_eq}  ? $args{a_eq}  : zeroes($m);
+  my $a_neq = exists $args{a_neq} ? $args{a_neq} : zeroes($p);
 
   check_dimensions( 'Dmat', $Dmat, $n, $n, $s );
   check_dimensions( 'dvec', $dvec, $n, $s );
   check_dimensions( 'A_eq', $A_eq, $m, $n, $s );
   check_dimensions( 'a_eq', $a_eq, $m, $s );
   check_dimensions( 'A_neq', $A_neq, $p, $n, $s );
-
-  if( $p == 0 ){ # If a_neq has zero elems (per stack), then it will be [0x1]
-      check_dimensions( 'a_neq', $a_neq, 1, $p, $s );
-  } else {       # otherwise it will be a [p] vector
-      check_dimensions( 'a_neq', $a_neq, $p, $s );
-  }
+  check_dimensions( 'a_neq', $a_neq, $p, $s );
 
   # Combine _eq and _neq, use meq to specifiy number of equality constraints
   my $A = $A_eq->glue( 0, $A_neq );
@@ -552,10 +544,10 @@ sub qp {
         );
 
   croak "qp: constraints are inconsistent, no solution! (ierr=$ierr)"
-      if any($ierr == 1);
+      if ($ierr == 1)->any;
   croak "qp: matrix D in quadratic function is not positive definite! (ierr=$ierr)"
-      if any($ierr == 2);
-  croak "qp: some problem with minimization (ierr=$ierr)" if any($ierr);
+      if ($ierr == 2)->any;
+  croak "qp: some problem with minimization (ierr=$ierr)" if $ierr->any;
 
   return {
     x     => $sol,
@@ -573,12 +565,12 @@ sub check_dimensions {
     my ($name, $pdl, @dims) = @_;
 
     pop @dims if $dims[-1] == 1;    # remove last dim if a dimension of 1
-    my $got      = pdl $pdl->dims;
-    my $expected = pdl @dims;
+    my $got      = $pdl->shape;
+    my $expected = indx(@dims);
 
     croak( sprintf( "dimension check failed for %s (is %s)\nexpected [%s]\n%s",
             $name, $pdl->info, join(',',@dims), qp_usage() )
-     ) unless all $got == $expected;
+     ) unless ($got == $expected)->all;
 }
 
 sub qp_usage {
