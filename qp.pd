@@ -111,7 +111,7 @@ pp_def("qpgen2",
         integer q_size = $SIZE(q);
         integer factor_and_output_err;
 
-        threadloop %{
+        broadcastloop %{
             /* set the factor input to zero to indicate that the input isn't
              * factored. */
             factor_and_output_err = 0;
