@@ -227,16 +227,16 @@ sub qp {
   my $a_eq  = exists $args{a_eq}  ? $args{a_eq}  : zeroes(1, $m);
   my $a_neq = exists $args{a_neq} ? $args{a_neq} : zeroes(1, $p);
 
-  check_dimmensions( 'Dmat', $Dmat, $n, $n, $s );
-  check_dimmensions( 'dvec', $dvec, $n, $s );
-  check_dimmensions( 'A_eq', $A_eq, $m, $n, $s );
-  check_dimmensions( 'a_eq', $a_eq, $m, $s );
-  check_dimmensions( 'A_neq', $A_neq, $p, $n, $s );
+  check_dimensions( 'Dmat', $Dmat, $n, $n, $s );
+  check_dimensions( 'dvec', $dvec, $n, $s );
+  check_dimensions( 'A_eq', $A_eq, $m, $n, $s );
+  check_dimensions( 'a_eq', $a_eq, $m, $s );
+  check_dimensions( 'A_neq', $A_neq, $p, $n, $s );
 
   if( $p == 0 ){ # If a_neq has zero elems (per stack), then it will be [0x1]
-      check_dimmensions( 'a_neq', $a_neq, 1, $p, $s );
+      check_dimensions( 'a_neq', $a_neq, 1, $p, $s );
   } else {       # otherwise it will be a [p] vector
-      check_dimmensions( 'a_neq', $a_neq, $p, $s );
+      check_dimensions( 'a_neq', $a_neq, $p, $s );
   }
 
   # Combine _eq and _neq, use meq to specifiy number of equality constratins
@@ -275,14 +275,14 @@ sub qp {
 
 }
 
-sub check_dimmensions {
+sub check_dimensions {
     my ($name, $pdl, @dims) = @_;
 
     pop @dims if $dims[-1] == 1;    # remove last dim if a dimension of 1
     my $got      = pdl $pdl->dims;
     my $expected = pdl @dims;
 
-    croak( sprintf( "dimmension check failed for %s (is %s)\nexpected [%s]\n%s",
+    croak( sprintf( "dimension check failed for %s (is %s)\nexpected [%s]\n%s",
             $name, $pdl->info, join(',',@dims), qp_usage() )
      ) unless all $got == $expected;
 }
@@ -293,9 +293,9 @@ sub qp_usage {
                                         a_neq => [n x p], a_neq => [p] )
         where A_eq and a_eq are the equality constraints
           and A_neq and a_neq are the inequality constraints (>=)
-     All inputs can add one addition dimmension to "stack" multiple
+     All inputs can add one addition dimension to "stack" multiple
      Optimization problems. The returned solution (x) will have stack
-     dimmensions.
+     dimensions.
     };
 }
 });
