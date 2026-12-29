@@ -43,6 +43,7 @@ our $libs0 = (
   $libs0 = join ' ', (map qq{-L"$_"}, @libpath), (map "-l$_", @lib);
   my $f77_uscore = (ExtUtils::F77->trail_ ? '_' : '');
   check_lib_or_exit(
+    lib => 'm',
     ldflags => $libs0,
     header => [($^O =~ /MSWin/ ? 'float.h' : ()), qw(stdio.h math.h)],
     function => <<EOF,
