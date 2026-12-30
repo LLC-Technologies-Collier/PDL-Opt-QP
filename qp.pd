@@ -363,8 +363,9 @@ pp_addpm <<'EOF';
 
 =for ref
 
-Solve one or more quadratic programming problems using the Goldfarb/Idnani
-dual active-set algorithm.
+Solve one or more quadratic programming problems (such as Support Vector
+Machines / SVM or portfolio optimization) using the Goldfarb/Idnani dual
+active-set algorithm.
 
 =for usage
 
